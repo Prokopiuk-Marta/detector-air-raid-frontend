@@ -38,9 +38,30 @@
       #strip { width: 100%; height: 22px; display: block; }
       .incident { display: flex; gap: 12px; align-items: flex-start; }
       .incident .flag { flex-shrink: 0; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: rgba(255, 90, 90, 0.15); color: var(--down); font-weight: 800; }
+      .panel + .panel { margin-top: 16px; }
+      .impact-note { margin: 4px 0 16px; color: var(--muted); font-size: 14px; }
+      .compare-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+      .compare { padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: rgba(255, 255, 255, 0.02); }
+      .compare h3 { margin: 0 0 10px; font-size: 15px; }
+      .compare-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      .compare-table th { padding: 6px 4px; color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; text-align: right; }
+      .compare-table th:first-child, .compare-table td:first-child { text-align: left; }
+      .compare-table td { padding: 8px 4px; border-top: 1px solid var(--border); font-family: var(--mono); text-align: right; }
+      .compare-table td:first-child { font-family: var(--font); }
+      .compare-table .sub td:first-child { padding-left: 18px; color: var(--muted); }
+      .verdict { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); font-size: 14px; }
+      .verdict--worse { background: rgba(255, 90, 90, 0.1); color: #ffb3b3; }
+      .verdict--better { background: rgba(61, 220, 151, 0.1); color: #a8f0cf; }
+      .chart-wrap--hours { height: 280px; }
       [hidden] { display: none !important; }
       @media (max-width: 720px) {
         .tiles { grid-template-columns: repeat(2, 1fr); }
+        .compare-grid { grid-template-columns: 1fr; }
+        .compare { padding: 12px; }
+        .compare-table { table-layout: fixed; font-size: 12px; }
+        .compare-table th { font-size: 9px; letter-spacing: 0; padding-left: 8px; }
+        .compare-table th .long { display: none; }
+        .compare-table th:first-child { width: 34%; }
         .control-label { min-width: 100%; }
         .chart-head { flex-direction: column; align-items: flex-start; gap: 8px; }
       }
@@ -57,15 +78,18 @@
         </a>
         <nav class="nav">
           <a href="index.html">Огляд</a>
+          <a href="reports.html">Мої заявки</a>
           <a href="stats.html" class="active">Статистика</a>
         </nav>
-
+        <div class="header__meta">
+          <div id="auth-area" class="auth-area"></div>
+        </div>
       </div>
     </header>
 
     <main class="container">
       <h1 class="page-title">Статистика</h1>
-      <p class="page-sub">Як відповідав сервіс і з якою затримкою. За бажанням накладіть тривоги, відключення світла та інциденти.</p>
+      <p class="page-sub">Як відповідав сервіс і з якою затримкою, і чи працює він гірше під час тривог і відключень світла. За бажанням накладіть їх на графік.</p>
 
       <section class="panel controls">
         <div class="control-row" id="service-chips">
@@ -119,6 +143,46 @@
         <canvas id="strip"></canvas>
       </section>
 
+      <section class="panel impact">
+        <div class="chart-head">
+          <h2>Чи впливають тривоги та відключення</h2>
+          <select class="select" id="impact-group" aria-label="Група відключень для порівняння">
+            <option value="">відключення: усі групи</option>
+          </select>
+        </div>
+        <p class="impact-note">Перевірки за обраний період діляться на ті, що припали на тривогу чи відключення світла, і решту. Середній час рахується лише за успішними відповідями.</p>
+        <div class="compare-grid">
+          <article class="compare">
+            <h3>Повітряні тривоги</h3>
+            <table class="compare-table">
+              <thead><tr><th></th><th>Доступ<span class="long">ність</span></th><th>Відповідь</th><th>Перевір<span class="long">ок</span></th></tr></thead>
+              <tbody id="cmp-alerts"></tbody>
+            </table>
+            <p class="verdict" id="verdict-alerts"></p>
+          </article>
+          <article class="compare">
+            <h3>Відключення світла</h3>
+            <table class="compare-table">
+              <thead><tr><th></th><th>Доступ<span class="long">ність</span></th><th>Відповідь</th><th>Перевір<span class="long">ок</span></th></tr></thead>
+              <tbody id="cmp-outages"></tbody>
+            </table>
+            <p class="verdict" id="verdict-outages"></p>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="chart-head">
+          <h2>По годинах доби (київський час)</h2>
+          <div class="legend">
+            <span><i style="background:var(--accent)"></i>Середній час відповіді</span>
+            <span><i style="background:var(--warn)"></i>Були збої</span>
+            <span><i style="background:var(--down)"></i>Доступність нижче 95%</span>
+          </div>
+        </div>
+        <div class="chart-wrap chart-wrap--hours"><canvas id="hours-chart"></canvas></div>
+      </section>
+
       <section class="block" id="incidents-block" hidden>
         <h2 class="block__title">Інциденти за період</h2>
         <ul class="list" id="incidents-list"></ul>
@@ -131,6 +195,7 @@
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="auth.js"></script>
     <script src="stats.js"></script>
   </body>
 </html>
