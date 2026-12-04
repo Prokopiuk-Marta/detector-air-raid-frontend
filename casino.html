@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Казино «Світло є» · Detector bro</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="casino.css">
+  </head>
+  <body>
+    <div class="background" aria-hidden="true"></div>
+
+    <header class="header">
+      <div class="container header__inner">
+        <a class="logo" href="index.html" title="На головну">
+          <span class="logo__pulse" aria-hidden="true"></span>
+          <span class="logo__text">Detector bro</span>
+        </a>
+        <nav class="nav">
+          <a href="index.html">Огляд</a>
+          <a href="stats.html">Статистика</a>
+          <a href="reports.html">Мої заявки</a>
+        </nav>
+        <div class="header__meta">
+          <div id="auth-area" class="auth-area"></div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <h1>Казино «Світло є»</h1>
+        <p>Заявку надіслано, світла поки немає. Можна почекати з користю: збери три лампочки, і, може, світло дадуть швидше.</p>
+      </section>
+
+      <div class="casino">
+        <section class="slot" aria-label="Ігровий автомат">
+          <div class="slot__marquee">
+            <span class="slot__lamp" aria-hidden="true"></span>
+            <span class="slot__brand">СВІТЛО Є · 777</span>
+            <span class="slot__lamp" aria-hidden="true"></span>
+          </div>
+
+          <div class="slot__window">
+            <div class="reel"><div class="reel__strip"></div></div>
+            <div class="reel"><div class="reel__strip"></div></div>
+            <div class="reel"><div class="reel__strip"></div></div>
+            <div class="slot__line" aria-hidden="true"></div>
+          </div>
+
+          <p id="message" class="slot__message" aria-live="polite">Обери ставку і тисни «Крутити»</p>
+
+          <div class="slot__panel">
+            <div class="slot__counter">
+              <span class="slot__label">Баланс</span>
+              <span id="balance" class="slot__value mono">100</span>
+              <span class="slot__unit">кВт·год</span>
+            </div>
+            <div class="slot__counter">
+              <span class="slot__label">Виграш</span>
+              <span id="last-win" class="slot__value mono">0</span>
+              <span class="slot__unit">кВт·год</span>
+            </div>
+          </div>
+
+          <div class="bets" role="group" aria-label="Ставка">
+            <span class="slot__label">Ставка</span>
+            <button class="bet button" type="button" data-bet="5">5</button>
+            <button class="bet button is-active" type="button" data-bet="10">10</button>
+            <button class="bet button" type="button" data-bet="25">25</button>
+            <button class="bet button" type="button" data-bet="50">50</button>
+          </div>
+
+          <button id="spin-button" class="spin" type="button">Крутити</button>
+          <button id="refill-button" class="button refill" type="button" hidden>Завести генератор (+100 кВт·год)</button>
+          <p class="slot__hint">Пробіл теж крутить барабани</p>
+        </section>
+
+        <aside class="casino__side">
+          <section class="block">
+            <h2 class="block__title">Виплати</h2>
+            <ul class="paytable">
+              <li><span class="paytable__icons">💡💡💡</span><span class="mono">×25</span><span>Світло дали!</span></li>
+              <li><span class="paytable__icons">⚡⚡⚡</span><span class="mono">×15</span><span>Напруга в мережі</span></li>
+              <li><span class="paytable__icons">🔋🔋🔋</span><span class="mono">×10</span><span>Повербанк заряджено</span></li>
+              <li><span class="paytable__icons">🔦🔦🔦</span><span class="mono">×6</span><span>Ліхтарик знайшовся</span></li>
+              <li><span class="paytable__icons">🕯️🕯️🕯️</span><span class="mono">×4</span><span>Романтичний вечір</span></li>
+              <li><span class="paytable__any">будь-які 2</span><span class="mono">×1</span><span>Ставку повернуто</span></li>
+            </ul>
+          </section>
+
+          <section class="block">
+            <h2 class="block__title">Останні оберти</h2>
+            <ul id="history" class="list history">
+              <li class="list__empty">Ще не крутили.</li>
+            </ul>
+          </section>
+
+          <p class="casino__note">
+            Гра лише для розваги: кіловати віртуальні, справжніх грошей тут немає, а баланс живе
+            тільки у вашому браузері. Справжні азартні ігри — погана ідея, навіть коли немає світла.
+          </p>
+          <a class="button" href="reports.html">← До моїх заявок</a>
+        </aside>
+      </div>
+    </main>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="auth.js"></script>
+    <script src="casino.js"></script>
+  </body>
+</html>
