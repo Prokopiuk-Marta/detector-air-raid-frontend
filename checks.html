@@ -38,10 +38,26 @@
 
       <div id="error-banner" class="error-banner" hidden></div>
 
-      <section class="block">
-        <label class="form__field checks-filter">
+      <section class="block checks-filters">
+        <label class="form__field">
           <span>Сервіс</span>
           <select id="service-select"></select>
+        </label>
+        <label class="form__field">
+          <span>Стан</span>
+          <select id="is-up-select">
+            <option value="">усі</option>
+            <option value="true">лише вдалі</option>
+            <option value="false">лише невдалі</option>
+          </select>
+        </label>
+        <label class="form__field">
+          <span>Від</span>
+          <input id="from-input" type="datetime-local">
+        </label>
+        <label class="form__field">
+          <span>До</span>
+          <input id="to-input" type="datetime-local">
         </label>
       </section>
 
@@ -68,8 +84,21 @@
         });
       }
 
+      // Для 400 бекенд пояснює в details, що саме не так (напр. "from" пізніше за "to").
       function showError(xhr) {
-        $("#error-banner").text(apiErrorMessage(xhr)).prop("hidden", false);
+        const body = xhr.responseJSON;
+        let message = apiErrorMessage(xhr);
+        if (body && body.error && body.error.details) {
+          Object.values(body.error.details).forEach(function (errors) {
+            message += " " + errors.join(" ");
+          });
+        }
+        $("#error-banner").text(message).prop("hidden", false);
+      }
+
+      // Поле datetime-local дає місцевий час без поясу; toISOString() передає його в UTC.
+      function toIsoOrEmpty(value) {
+        return value ? new Date(value).toISOString() : "";
       }
 
       function renderChecks(page) {
@@ -101,13 +130,28 @@
       function loadChecks() {
         $("#error-banner").prop("hidden", true);
         const slug = $("#service-select").val();
-        apiRequest("GET", SERVICES_URL + slug + "/checks/")
+        const params = {
+          is_up: $("#is-up-select").val(),
+          from: toIsoOrEmpty($("#from-input").val()),
+          to: toIsoOrEmpty($("#to-input").val()),
+        };
+        Object.keys(params).forEach(function (key) {
+          if (!params[key]) {
+            delete params[key];
+          }
+        });
+        const query = $.param(params);
+        apiRequest("GET", SERVICES_URL + slug + "/checks/" + (query ? "?" + query : ""))
           .then(renderChecks)
-          .catch(showError);
+          .catch(function (xhr) {
+            $("#checks-title").text("Перевірки");
+            $("#checks-list").html('<li class="list__empty">Змініть фільтри або спробуйте пізніше.</li>');
+            showError(xhr);
+          });
       }
 
       $(function () {
-        $("#service-select").on("change", loadChecks);
+        $("#service-select, #is-up-select, #from-input, #to-input").on("change", loadChecks);
 
         apiRequest("GET", SERVICES_URL)
           .then(function (services) {

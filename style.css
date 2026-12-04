@@ -669,8 +669,19 @@ a.logo {
   font: 600 15px var(--mono);
 }
 
-.checks-filter {
-  max-width: 260px;
+.checks-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+
+.checks-filters .form__field {
+  flex: 1 1 180px;
+  max-width: 240px;
+}
+
+.checks-filters input {
+  color-scheme: dark;
 }
 
 .check {
