@@ -603,8 +603,12 @@ a.logo {
 .auth-user {
   color: var(--text);
   font: 600 13px var(--mono);
+  text-decoration: none;
 }
 
+.auth-user:hover {
+  color: var(--accent);
+}
 .auth-card {
   max-width: 420px;
   margin: 56px auto;
@@ -651,6 +655,11 @@ a.logo {
 .form__field input:focus {
   outline: none;
   border-color: var(--accent);
+}
+
+.form__field input:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
 }
 
 .form__field.has-error input {

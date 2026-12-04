@@ -151,8 +151,10 @@ function renderAuthHeader() {
     return;
   }
 
-  const $name = $("<span>")
+  const $name = $("<a>")
     .addClass("auth-user")
+    .attr("href", "profile.html")
+    .attr("title", "Мій профіль")
     .text(localStorage.getItem(USERNAME_KEY) || "...");
   const $logout = $("<button>")
     .addClass("button")

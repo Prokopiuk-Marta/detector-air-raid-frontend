@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Мій профіль · Detector bro</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="auth.js"></script>
+    <script>
+      // Профіль бачить лише той, хто увійшов.
+      requireLogin();
+    </script>
+  </head>
+  <body>
+    <div class="background" aria-hidden="true"></div>
+
+    <header class="header">
+      <div class="container header__inner">
+        <a class="logo" href="index.html" title="На головну">
+          <span class="logo__pulse" aria-hidden="true"></span>
+          <span class="logo__text">Detector bro</span>
+        </a>
+        <nav class="nav">
+          <a href="index.html">Огляд</a>
+          <a href="stats.html">Статистика</a>
+          <a href="reports.html">Мої заявки</a>
+        </nav>
+        <div class="header__meta">
+          <div id="auth-area" class="auth-area"></div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="auth-card">
+        <h1>Мій профіль</h1>
+        <p class="auth-card__sub">Тут можна змінити email, ім'я та прізвище. Ім'я користувача змінити не можна.</p>
+
+        <div id="error-banner" class="error-banner" hidden></div>
+
+        <form id="profile-form" class="form" novalidate>
+          <label class="form__field">
+            <span>Ім'я користувача</span>
+            <input id="username" type="text" disabled>
+          </label>
+
+          <label class="form__field" data-field="email">
+            <span>Email *</span>
+            <input id="email" name="email" type="email" maxlength="254" autocomplete="email">
+          </label>
+
+          <label class="form__field" data-field="first_name">
+            <span>Ім'я</span>
+            <input id="first_name" name="first_name" type="text" maxlength="150" autocomplete="given-name">
+          </label>
+
+          <label class="form__field" data-field="last_name">
+            <span>Прізвище</span>
+            <input id="last_name" name="last_name" type="text" maxlength="150" autocomplete="family-name">
+          </label>
+
+          <button id="save-button" class="button button--primary" type="submit" disabled>Зберегти</button>
+          <p id="form-success" class="form__success" hidden>Зміни збережено.</p>
+        </form>
+      </section>
+    </main>
+
+    <script>
+      const PROFILE_URL = AUTH_URL + "/profile/";
+
+      // Прострочений вхід → на сторінку входу, інше → червона плашка.
+      function handleError(xhr) {
+        if (xhr.status === 401) {
+          clearTokens();
+          goToLogin();
+          return;
+        }
+        $("#error-banner").text(apiErrorMessage(xhr)).prop("hidden", false);
+      }
+
+      function fillForm(profile) {
+        $("#username").val(profile.username);
+        $("#email").val(profile.email);
+        $("#first_name").val(profile.first_name);
+        $("#last_name").val(profile.last_name);
+      }
+
+      function clearMessages() {
+        $("#error-banner, #form-success").prop("hidden", true);
+        $(".form__field").removeClass("has-error");
+        $(".form__error").remove();
+      }
+
+      // Помилки сервера (400) показуємо під відповідним полем.
+      function showFieldErrors(details) {
+        Object.keys(details).forEach(function (field) {
+          $('.form__field[data-field="' + field + '"]')
+            .addClass("has-error")
+            .append($("<span>").addClass("form__error").text(details[field].join(" ")));
+        });
+      }
+
+      $(function () {
+        apiRequest("GET", PROFILE_URL)
+          .then(function (profile) {
+            fillForm(profile);
+            $("#save-button").prop("disabled", false);
+          })
+          .catch(handleError);
+
+        $("#profile-form").on("submit", function (event) {
+          event.preventDefault();
+          clearMessages();
+
+          const email = $("#email").val().trim();
+          if (!email) {
+            showFieldErrors({ email: ["Введіть email."] });
+            return;
+          }
+
+          const $button = $("#save-button").prop("disabled", true).text("Зберігаємо...");
+
+          apiRequest("PATCH", PROFILE_URL, {
+            email: email,
+            first_name: $("#first_name").val().trim(),
+            last_name: $("#last_name").val().trim(),
+          })
+            .then(function (profile) {
+              fillForm(profile);
+              $("#form-success").prop("hidden", false);
+            })
+            .catch(function (xhr) {
+              const body = xhr.responseJSON;
+              if (xhr.status === 400 && body && body.error) {
+                showFieldErrors(body.error.details);
+              } else {
+                handleError(xhr);
+              }
+            })
+            .always(function () {
+              $button.prop("disabled", false).text("Зберегти");
+            });
+        });
+      });
+    </script>
+  </body>
+</html>
