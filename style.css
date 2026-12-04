@@ -462,6 +462,21 @@ a.logo {
   color: var(--warn);
 }
 
+.report-status--pending {
+  background: rgba(138, 151, 166, 0.14);
+  color: var(--unknown);
+}
+
+.report-status--approved {
+  background: rgba(61, 220, 151, 0.12);
+  color: var(--up);
+}
+
+.report-status--rejected {
+  background: rgba(255, 90, 90, 0.12);
+  color: var(--down);
+}
+
 
 .footer {
   margin-top: 48px;
