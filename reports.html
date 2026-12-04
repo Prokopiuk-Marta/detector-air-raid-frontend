@@ -64,6 +64,12 @@
 
         <section class="block">
           <h2 id="list-title" class="block__title">Мої заявки</h2>
+          <label class="form__field status-filter" hidden>
+            <span>Статус</span>
+            <select id="status-filter">
+              <option value="">усі</option>
+            </select>
+          </label>
           <ul id="reports-list" class="list">
             <li class="list__empty">Завантаження...</li>
           </ul>
@@ -109,7 +115,8 @@
       function renderReports(reports) {
         const $list = $("#reports-list").empty();
         if (reports.length === 0) {
-          $list.append($("<li>").addClass("list__empty").text("Заявок поки немає."));
+          const empty = $("#status-filter").val() ? "Заявок з таким статусом немає." : "Заявок поки немає.";
+          $list.append($("<li>").addClass("list__empty").text(empty));
           return;
         }
 
@@ -158,7 +165,8 @@
       }
 
       function loadReports() {
-        apiRequest("GET", REPORTS_URL)
+        const status = $("#status-filter").val();
+        apiRequest("GET", REPORTS_URL + (status ? "?status=" + status : ""))
           .then(function (page) {
             renderReports(page.results);
           })
@@ -193,11 +201,17 @@
           $("#group").append($("<option>").val(group).text(group));
         });
 
-        // Адмін бачить заявки всіх користувачів.
+        Object.keys(STATUS_LABELS).forEach(function (status) {
+          $("#status-filter").append($("<option>").val(status).text(STATUS_LABELS[status]));
+        });
+        $("#status-filter").on("change", loadReports);
+
+        // Адмін бачить заявки всіх користувачів і може фільтрувати їх за статусом.
         apiRequest("GET", AUTH_URL + "/me/").then(function (user) {
           isAdmin = user.is_staff;
           if (isAdmin) {
             $("#list-title").text("Усі заявки (ви адміністратор)");
+            $(".status-filter").prop("hidden", false);
           }
           loadReports();
         }, handleError);

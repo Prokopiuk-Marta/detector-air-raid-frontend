@@ -705,6 +705,15 @@ a.logo {
   gap: 12px;
 }
 
+.status-filter {
+  max-width: 220px;
+  margin-bottom: 12px;
+}
+
+.status-filter[hidden] {
+  display: none;
+}
+
 .report__actions {
   display: flex;
   flex-shrink: 0;
