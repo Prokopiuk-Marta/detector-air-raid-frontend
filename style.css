@@ -553,6 +553,11 @@ a.logo {
   .nav {
     order: 3;
     width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .nav a {
+    white-space: nowrap;
   }
 
   .columns {
@@ -666,6 +671,22 @@ a.logo {
 
 .checks-filter {
   max-width: 260px;
+}
+
+.check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.check__time {
+  min-width: 150px;
+  font-size: 13px;
+}
+
+.check .status {
+  min-width: 80px;
 }
 
 .form__success {

@@ -44,6 +44,13 @@
           <select id="service-select"></select>
         </label>
       </section>
+
+      <section class="block">
+        <h2 id="checks-title" class="block__title">Перевірки</h2>
+        <ul id="checks-list" class="list">
+          <li class="list__empty">Завантаження...</li>
+        </ul>
+      </section>
     </main>
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
@@ -51,16 +58,67 @@
     <script>
       const SERVICES_URL = "http://127.0.0.1:8000/api/v1/services/";
 
+      function formatDateTime(isoString) {
+        return new Date(isoString).toLocaleString("uk-UA", {
+          day: "2-digit",
+          month: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        });
+      }
+
       function showError(xhr) {
         $("#error-banner").text(apiErrorMessage(xhr)).prop("hidden", false);
       }
 
+      function renderChecks(page) {
+        $("#checks-title").text("Перевірки: " + page.count);
+        const $list = $("#checks-list").empty();
+        if (page.results.length === 0) {
+          $list.append($("<li>").addClass("list__empty").text("Перевірок поки немає."));
+          return;
+        }
+
+        page.results.forEach(function (check) {
+          const details = [
+            check.status_code !== null ? "HTTP " + check.status_code : "без відповіді",
+            check.response_time_ms !== null ? check.response_time_ms + " мс" : "—",
+          ];
+          $list.append(
+            $("<li>").addClass("list__item check")
+              .append($("<span>").addClass("check__time mono").text(formatDateTime(check.checked_at)))
+              .append(
+                $("<span>")
+                  .addClass("status status--" + (check.is_up ? "up" : "down"))
+                  .text(check.is_up ? "працює" : "не працює")
+              )
+              .append($("<span>").addClass("list__meta").text(details.join(" · ")))
+          );
+        });
+      }
+
+      function loadChecks() {
+        $("#error-banner").prop("hidden", true);
+        const slug = $("#service-select").val();
+        apiRequest("GET", SERVICES_URL + slug + "/checks/")
+          .then(renderChecks)
+          .catch(showError);
+      }
+
       $(function () {
+        $("#service-select").on("change", loadChecks);
+
         apiRequest("GET", SERVICES_URL)
           .then(function (services) {
             services.forEach(function (service) {
               $("#service-select").append($("<option>").val(service.slug).text(service.name));
             });
+            if (services.length === 0) {
+              $("#checks-list").html('<li class="list__empty">Сервісів поки немає.</li>');
+              return;
+            }
+            loadChecks();
           })
           .catch(showError);
       });
