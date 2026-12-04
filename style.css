@@ -684,6 +684,17 @@ a.logo {
   color-scheme: dark;
 }
 
+.pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.pager[hidden] {
+  display: none;
+}
+
 .check {
   display: flex;
   flex-wrap: wrap;

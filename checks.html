@@ -66,6 +66,11 @@
         <ul id="checks-list" class="list">
           <li class="list__empty">Завантаження...</li>
         </ul>
+        <div id="pager" class="pager" hidden>
+          <button id="prev-page" class="button" type="button">← Новіші</button>
+          <span id="page-number" class="list__meta"></span>
+          <button id="next-page" class="button" type="button">Старіші →</button>
+        </div>
       </section>
     </main>
 
@@ -73,6 +78,8 @@
     <script src="auth.js"></script>
     <script>
       const SERVICES_URL = "http://127.0.0.1:8000/api/v1/services/";
+
+      let pageNumber = 1;
 
       function formatDateTime(isoString) {
         return new Date(isoString).toLocaleString("uk-UA", {
@@ -103,6 +110,10 @@
 
       function renderChecks(page) {
         $("#checks-title").text("Перевірки: " + page.count);
+        $("#pager").prop("hidden", !page.next && !page.previous);
+        $("#prev-page").prop("disabled", !page.previous);
+        $("#next-page").prop("disabled", !page.next);
+        $("#page-number").text("сторінка " + pageNumber);
         const $list = $("#checks-list").empty();
         if (page.results.length === 0) {
           $list.append($("<li>").addClass("list__empty").text("Перевірок поки немає."));
@@ -129,8 +140,10 @@
 
       function loadChecks() {
         $("#error-banner").prop("hidden", true);
+        $("#pager").prop("hidden", true);
         const slug = $("#service-select").val();
         const params = {
+          page: pageNumber > 1 ? pageNumber : "",
           is_up: $("#is-up-select").val(),
           from: toIsoOrEmpty($("#from-input").val()),
           to: toIsoOrEmpty($("#to-input").val()),
@@ -151,7 +164,19 @@
       }
 
       $(function () {
-        $("#service-select, #is-up-select, #from-input, #to-input").on("change", loadChecks);
+        // Нові фільтри — нова видача, тож починаємо з першої сторінки.
+        $("#service-select, #is-up-select, #from-input, #to-input").on("change", function () {
+          pageNumber = 1;
+          loadChecks();
+        });
+        $("#prev-page").on("click", function () {
+          pageNumber -= 1;
+          loadChecks();
+        });
+        $("#next-page").on("click", function () {
+          pageNumber += 1;
+          loadChecks();
+        });
 
         apiRequest("GET", SERVICES_URL)
           .then(function (services) {
