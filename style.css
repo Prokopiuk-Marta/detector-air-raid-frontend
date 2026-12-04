@@ -582,6 +582,10 @@ a.logo {
   #last-updated {
     display: none;
   }
+
+  .report {
+    flex-direction: column;
+  }
 }
 
 
@@ -699,6 +703,12 @@ a.logo {
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
+}
+
+.report__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
 }
 
 .report__comment {
