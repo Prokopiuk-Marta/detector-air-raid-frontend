@@ -8,14 +8,18 @@ const state = {
   group: "",
   layers: { alerts: false, outages: false, incidents: false },
   data: null,
+  impactGroup: "",
+  stats: null,
 };
 
 const BUCKET_MINUTES = { 1: 5, 7: 30, 30: 120 };
+const PERIOD_BY_DAYS = { 1: "24h", 7: "7d", 30: "30d" };
+const GROUPS = [1, 2, 3, 4, 5, 6].flatMap((n) => [n + ".1", n + ".2"]);
+const MIN_RELIABLE_CHECKS = 12;
 
 const toTime = (iso) => new Date(iso).getTime();
 const fmt = (t, opts) => new Date(t).toLocaleString("uk-UA", opts);
 
-// ---------- Шари поверх графіка ----------
 
 const bandsPlugin = {
   id: "bands",
@@ -137,10 +141,7 @@ const chart = new Chart(document.getElementById("chart"), {
   plugins: [bandsPlugin],
 });
 
-// ---------- Відображення ----------
 
-// Групує перевірки в проміжки (5 хв / 30 хв / 2 год): середній час відповіді
-// працюючих перевірок; якщо в проміжку сервіс жодного разу не відповів — розрив на графіку.
 function toChartPoints(checks) {
   const size = BUCKET_MINUTES[state.days] * 60 * 1000;
   const buckets = new Map();
@@ -268,7 +269,146 @@ function render() {
   drawStrip(checks);
 }
 
-// ---------- Завантаження ----------
+
+const formatUptime = (value) => (value === null ? "—" : value.toFixed(2) + "%");
+const formatMs = (value) => (value === null ? "—" : value + " мс");
+
+const hoursChart = new Chart(document.getElementById("hours-chart"), {
+  type: "bar",
+  data: {
+    labels: Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0")),
+    datasets: [{ data: [], backgroundColor: [], borderRadius: 4 }],
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          title: (items) => items[0].label + ":00–" + items[0].label + ":59",
+          label: (item) => {
+            const hour = state.stats.by_hour[item.dataIndex];
+            return [
+              "Середній час: " + formatMs(hour.avg_response_time_ms),
+              "Доступність: " + formatUptime(hour.uptime_percent),
+              "Перевірок: " + hour.checks,
+            ];
+          },
+        },
+      },
+    },
+    scales: {
+      x: { ticks: { color: "#8a97a6" }, grid: { display: false } },
+      y: {
+        min: 0,
+        ticks: { color: "#8a97a6", callback: (v) => v + " мс" },
+        grid: { color: "rgba(143,227,255,0.06)" },
+      },
+    },
+  },
+});
+
+function hourColor(hour) {
+  if (hour.uptime_percent === null) {
+    return "rgba(138,151,166,0.3)";
+  }
+  if (hour.uptime_percent < 95) {
+    return "#ff5a5a";
+  }
+  if (hour.uptime_percent < 100) {
+    return "#ffc857";
+  }
+  return "rgba(95,212,255,0.75)";
+}
+
+function compareRow(label, bucket, isSub) {
+  return $("<tr>").toggleClass("sub", Boolean(isSub)).append(
+    $("<td>").text(label),
+    $("<td>").text(formatUptime(bucket.uptime_percent)),
+    $("<td>").text(formatMs(bucket.avg_response_time_ms)),
+    $("<td>").text(bucket.checks.toLocaleString("uk-UA")),
+  );
+}
+
+function verdict($el, during, without, what) {
+  $el.removeClass("verdict--worse verdict--better");
+  if (during.checks === 0) {
+    $el.text("За цей період немає перевірок під час " + what + ".");
+    return;
+  }
+  if (without.checks === 0) {
+    $el.text("Усі перевірки за період припали на час " + what + ", порівнювати нема з чим.");
+    return;
+  }
+
+  const parts = [];
+  let worse = 0;
+  let better = 0;
+
+  const uptimeDiff = during.uptime_percent - without.uptime_percent;
+  if (Math.abs(uptimeDiff) < 0.01) {
+    parts.push("доступність така сама");
+  } else {
+    parts.push("доступність " + (uptimeDiff < 0 ? "нижча" : "вища") + " на " + Math.abs(uptimeDiff).toFixed(2) + " п.п.");
+    if (uptimeDiff < 0) {
+      worse += 1;
+    } else {
+      better += 1;
+    }
+  }
+
+  if (during.avg_response_time_ms !== null && without.avg_response_time_ms !== null) {
+    const msDiff = during.avg_response_time_ms - without.avg_response_time_ms;
+    if (msDiff === 0) {
+      parts.push("відповідає так само швидко");
+    } else {
+      parts.push("відповідає на " + Math.abs(msDiff) + " мс " + (msDiff > 0 ? "повільніше" : "швидше"));
+      if (msDiff > 0) {
+        worse += 1;
+      } else {
+        better += 1;
+      }
+    }
+  }
+
+  let text = "Під час " + what + ": " + parts.join(", ") + ".";
+  if (during.checks < MIN_RELIABLE_CHECKS) {
+    text += " Але перевірок лише " + during.checks + ", тож висновок поки ненадійний.";
+  }
+  $el.text(text);
+  if (worse && !better) {
+    $el.addClass("verdict--worse");
+  } else if (!worse) {
+    $el.addClass("verdict--better");
+  }
+}
+
+function renderStats() {
+  const s = state.stats;
+
+  $("#cmp-alerts").empty().append(
+    compareRow("Без тривоги", s.alerts.without),
+    compareRow("Під час тривоги", s.alerts.during),
+    compareRow("жовта", s.alerts.by_level.yellow, true),
+    compareRow("червона", s.alerts.by_level.red, true),
+  );
+  verdict($("#verdict-alerts"), s.alerts.during, s.alerts.without, "тривог");
+
+  $("#cmp-outages").empty().append(
+    compareRow("Без відключення", s.outages.without),
+    compareRow("Під час відключення", s.outages.during),
+  );
+  const what = s.outages.group ? "відключень групи " + s.outages.group : "відключень";
+  verdict($("#verdict-outages"), s.outages.during, s.outages.without, what);
+
+  const dataset = hoursChart.data.datasets[0];
+  dataset.data = s.by_hour.map((hour) => hour.avg_response_time_ms);
+  dataset.backgroundColor = s.by_hour.map(hourColor);
+  hoursChart.update();
+}
+
 
 function showError(xhr) {
   const message = xhr.status === 0
@@ -286,6 +426,30 @@ function loadTimeline() {
       $("#error-banner").prop("hidden", true);
       state.data = data;
       render();
+    })
+    .fail(showError);
+}
+
+function statsKey() {
+  return [state.service, state.days, state.impactGroup].join("|");
+}
+
+function loadStats() {
+  if (!state.service) {
+    return;
+  }
+  const params = { period: PERIOD_BY_DAYS[state.days] };
+  if (state.impactGroup) {
+    params.group = state.impactGroup;
+  }
+  const requested = statsKey();
+  $.getJSON(API_BASE + "/services/" + state.service + "/stats/", params)
+    .done((stats) => {
+      if (requested !== statsKey()) {
+        return;
+      }
+      state.stats = stats;
+      renderStats();
     })
     .fail(showError);
 }
@@ -312,6 +476,7 @@ function selectService(slug) {
     $(this).toggleClass("active", this.dataset.service === slug);
   });
   loadTimeline();
+  loadStats();
 }
 
 $(function () {
@@ -324,6 +489,7 @@ $(function () {
     $(this).addClass("active");
     state.days = Number(this.dataset.days);
     loadTimeline();
+    loadStats();
   });
 
   $("[data-layer]").on("click", function () {
@@ -336,6 +502,13 @@ $(function () {
   $("#group-select").on("change", function () {
     state.group = this.value;
     chart.update();
+  });
+
+  const $impactGroup = $("#impact-group");
+  GROUPS.forEach((g) => $impactGroup.append($("<option>").val(g).text("відключення: група " + g)));
+  $impactGroup.on("change", function () {
+    state.impactGroup = this.value;
+    loadStats();
   });
 
   loadServices();
