@@ -64,6 +64,12 @@
 
         <section class="block">
           <h2 id="list-title" class="block__title">Мої заявки</h2>
+          <label class="form__field status-filter" hidden>
+            <span>Статус</span>
+            <select id="status-filter">
+              <option value="">усі</option>
+            </select>
+          </label>
           <ul id="reports-list" class="list">
             <li class="list__empty">Завантаження...</li>
           </ul>
@@ -78,6 +84,12 @@
       for (let main = 1; main <= 6; main++) {
         GROUPS.push(main + ".1", main + ".2");
       }
+
+      const STATUS_LABELS = {
+        pending: "на розгляді",
+        approved: "підтверджено",
+        rejected: "відхилено",
+      };
 
       let isAdmin = false;
 
@@ -103,24 +115,41 @@
       function renderReports(reports) {
         const $list = $("#reports-list").empty();
         if (reports.length === 0) {
-          $list.append($("<li>").addClass("list__empty").text("Заявок поки немає."));
+          const empty = $("#status-filter").val() ? "Заявок з таким статусом немає." : "Заявок поки немає.";
+          $list.append($("<li>").addClass("list__empty").text(empty));
           return;
         }
 
         reports.forEach(function (report) {
           const $title = $("<p>").addClass("list__title")
-            .append($("<span>").addClass("tag tag--warn").text("група " + report.group));
+            .append($("<span>").addClass("tag tag--warn").text("група " + report.group))
+            .append(
+              $("<span>")
+                .addClass("tag report-status report-status--" + report.status)
+                .text(STATUS_LABELS[report.status] || report.status)
+            );
           if (isAdmin) {
             $title.append($("<span>").addClass("tag").text(report.user));
           }
 
-          const $delete = $("<button>")
-            .addClass("button button--small")
-            .attr("type", "button")
-            .text(isAdmin ? "Видалити" : "Скасувати")
-            .on("click", function () {
-              deleteReport(report.id);
-            });
+          const $actions = $("<div>").addClass("report__actions");
+          if (isAdmin) {
+            if (report.status !== "approved") {
+              $actions.append(statusButton(report.id, "approved", "Підтвердити"));
+            }
+            if (report.status !== "rejected") {
+              $actions.append(statusButton(report.id, "rejected", "Відхилити"));
+            }
+          }
+          $actions.append(
+            $("<button>")
+              .addClass("button button--small")
+              .attr("type", "button")
+              .text(isAdmin ? "Видалити" : "Скасувати")
+              .on("click", function () {
+                deleteReport(report.id);
+              })
+          );
 
           $list.append(
             $("<li>").addClass("list__item report")
@@ -130,17 +159,35 @@
                   .append($("<p>").addClass("report__comment").text(report.comment || "Без коментаря"))
                   .append($("<span>").addClass("list__meta").text(formatDateTime(report.created_at)))
               )
-              .append($delete)
+              .append($actions)
           );
         });
       }
 
       function loadReports() {
-        apiRequest("GET", REPORTS_URL)
+        const status = $("#status-filter").val();
+        apiRequest("GET", REPORTS_URL + (status ? "?status=" + status : ""))
           .then(function (page) {
             renderReports(page.results);
           })
           .catch(handleError);
+      }
+
+      // Кнопка адміна: змінює статус заявки (PATCH) і перемальовує список.
+      function statusButton(id, status, label) {
+        return $("<button>")
+          .addClass("button button--small")
+          .attr("type", "button")
+          .text(label)
+          .on("click", function () {
+            const $button = $(this).prop("disabled", true);
+            apiRequest("PATCH", REPORTS_URL + id + "/", { status: status })
+              .then(loadReports)
+              .catch(handleError)
+              .always(function () {
+                $button.prop("disabled", false);
+              });
+          });
       }
 
       function deleteReport(id) {
@@ -154,11 +201,17 @@
           $("#group").append($("<option>").val(group).text(group));
         });
 
-        // Адмін бачить заявки всіх користувачів.
+        Object.keys(STATUS_LABELS).forEach(function (status) {
+          $("#status-filter").append($("<option>").val(status).text(STATUS_LABELS[status]));
+        });
+        $("#status-filter").on("change", loadReports);
+
+        // Адмін бачить заявки всіх користувачів і може фільтрувати їх за статусом.
         apiRequest("GET", AUTH_URL + "/me/").then(function (user) {
           isAdmin = user.is_staff;
           if (isAdmin) {
             $("#list-title").text("Усі заявки (ви адміністратор)");
+            $(".status-filter").prop("hidden", false);
           }
           loadReports();
         }, handleError);

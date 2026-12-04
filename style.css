@@ -462,6 +462,21 @@ a.logo {
   color: var(--warn);
 }
 
+.report-status--pending {
+  background: rgba(138, 151, 166, 0.14);
+  color: var(--unknown);
+}
+
+.report-status--approved {
+  background: rgba(61, 220, 151, 0.12);
+  color: var(--up);
+}
+
+.report-status--rejected {
+  background: rgba(255, 90, 90, 0.12);
+  color: var(--down);
+}
+
 
 .footer {
   margin-top: 48px;
@@ -566,6 +581,10 @@ a.logo {
 
   #last-updated {
     display: none;
+  }
+
+  .report {
+    flex-direction: column;
   }
 }
 
@@ -684,6 +703,21 @@ a.logo {
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
+}
+
+.status-filter {
+  max-width: 220px;
+  margin-bottom: 12px;
+}
+
+.status-filter[hidden] {
+  display: none;
+}
+
+.report__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
 }
 
 .report__comment {
