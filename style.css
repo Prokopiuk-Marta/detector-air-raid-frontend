@@ -629,6 +629,11 @@ a.logo {
   border-color: var(--accent);
 }
 
+.form__field input:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
 .form__field.has-error input {
   border-color: var(--down);
 }
