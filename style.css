@@ -664,6 +664,10 @@ a.logo {
   font: 600 15px var(--mono);
 }
 
+.checks-filter {
+  max-width: 260px;
+}
+
 .form__success {
   margin: 0;
   color: var(--up);

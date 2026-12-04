@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Історія перевірок · Detector bro</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <div class="background" aria-hidden="true"></div>
+
+    <header class="header">
+      <div class="container header__inner">
+        <a class="logo" href="index.html" title="На головну">
+          <span class="logo__pulse" aria-hidden="true"></span>
+          <span class="logo__text">Detector bro</span>
+        </a>
+        <nav class="nav">
+          <a href="index.html">Огляд</a>
+          <a href="reports.html">Мої заявки</a>
+          <a href="stats.html">Статистика</a>
+          <a href="checks.html" class="active">Перевірки</a>
+        </nav>
+        <div class="header__meta">
+          <div id="auth-area" class="auth-area"></div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <h1>Історія перевірок</h1>
+        <p>Кожна перевірка сервісу: коли була, чи відповів сайт, з яким кодом і за скільки мілісекунд.</p>
+      </section>
+
+      <div id="error-banner" class="error-banner" hidden></div>
+
+      <section class="block">
+        <label class="form__field checks-filter">
+          <span>Сервіс</span>
+          <select id="service-select"></select>
+        </label>
+      </section>
+    </main>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="auth.js"></script>
+    <script>
+      const SERVICES_URL = "http://127.0.0.1:8000/api/v1/services/";
+
+      function showError(xhr) {
+        $("#error-banner").text(apiErrorMessage(xhr)).prop("hidden", false);
+      }
+
+      $(function () {
+        apiRequest("GET", SERVICES_URL)
+          .then(function (services) {
+            services.forEach(function (service) {
+              $("#service-select").append($("<option>").val(service.slug).text(service.name));
+            });
+          })
+          .catch(showError);
+      });
+    </script>
+  </body>
+</html>
