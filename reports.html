@@ -79,6 +79,12 @@
         GROUPS.push(main + ".1", main + ".2");
       }
 
+      const STATUS_LABELS = {
+        pending: "на розгляді",
+        approved: "підтверджено",
+        rejected: "відхилено",
+      };
+
       let isAdmin = false;
 
       function formatDateTime(isoString) {
@@ -109,7 +115,12 @@
 
         reports.forEach(function (report) {
           const $title = $("<p>").addClass("list__title")
-            .append($("<span>").addClass("tag tag--warn").text("група " + report.group));
+            .append($("<span>").addClass("tag tag--warn").text("група " + report.group))
+            .append(
+              $("<span>")
+                .addClass("tag report-status report-status--" + report.status)
+                .text(STATUS_LABELS[report.status] || report.status)
+            );
           if (isAdmin) {
             $title.append($("<span>").addClass("tag").text(report.user));
           }
