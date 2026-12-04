@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Історія перевірок · Detector bro</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <div class="background" aria-hidden="true"></div>
+
+    <header class="header">
+      <div class="container header__inner">
+        <a class="logo" href="index.html" title="На головну">
+          <span class="logo__pulse" aria-hidden="true"></span>
+          <span class="logo__text">Detector bro</span>
+        </a>
+        <nav class="nav">
+          <a href="index.html">Огляд</a>
+          <a href="reports.html">Мої заявки</a>
+          <a href="stats.html">Статистика</a>
+          <a href="checks.html" class="active">Перевірки</a>
+        </nav>
+        <div class="header__meta">
+          <div id="auth-area" class="auth-area"></div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <h1>Історія перевірок</h1>
+        <p>Кожна перевірка сервісу: коли була, чи відповів сайт, з яким кодом і за скільки мілісекунд.</p>
+      </section>
+
+      <div id="error-banner" class="error-banner" hidden></div>
+
+      <section class="block checks-filters">
+        <label class="form__field">
+          <span>Сервіс</span>
+          <select id="service-select"></select>
+        </label>
+        <label class="form__field">
+          <span>Стан</span>
+          <select id="is-up-select">
+            <option value="">усі</option>
+            <option value="true">лише вдалі</option>
+            <option value="false">лише невдалі</option>
+          </select>
+        </label>
+        <label class="form__field">
+          <span>Від</span>
+          <input id="from-input" type="datetime-local">
+        </label>
+        <label class="form__field">
+          <span>До</span>
+          <input id="to-input" type="datetime-local">
+        </label>
+      </section>
+
+      <section class="block">
+        <h2 id="checks-title" class="block__title">Перевірки</h2>
+        <ul id="checks-list" class="list">
+          <li class="list__empty">Завантаження...</li>
+        </ul>
+        <div id="pager" class="pager" hidden>
+          <button id="prev-page" class="button" type="button">← Новіші</button>
+          <span id="page-number" class="list__meta"></span>
+          <button id="next-page" class="button" type="button">Старіші →</button>
+        </div>
+      </section>
+    </main>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="auth.js"></script>
+    <script>
+      const SERVICES_URL = "http://127.0.0.1:8000/api/v1/services/";
+
+      let pageNumber = 1;
+
+      function formatDateTime(isoString) {
+        return new Date(isoString).toLocaleString("uk-UA", {
+          day: "2-digit",
+          month: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        });
+      }
+
+      // Для 400 бекенд пояснює в details, що саме не так (напр. "from" пізніше за "to").
+      function showError(xhr) {
+        const body = xhr.responseJSON;
+        let message = apiErrorMessage(xhr);
+        if (body && body.error && body.error.details) {
+          Object.values(body.error.details).forEach(function (errors) {
+            message += " " + errors.join(" ");
+          });
+        }
+        $("#error-banner").text(message).prop("hidden", false);
+      }
+
+      // Поле datetime-local дає місцевий час без поясу; toISOString() передає його в UTC.
+      function toIsoOrEmpty(value) {
+        return value ? new Date(value).toISOString() : "";
+      }
+
+      function renderChecks(page) {
+        $("#checks-title").text("Перевірки: " + page.count);
+        $("#pager").prop("hidden", !page.next && !page.previous);
+        $("#prev-page").prop("disabled", !page.previous);
+        $("#next-page").prop("disabled", !page.next);
+        $("#page-number").text("сторінка " + pageNumber);
+        const $list = $("#checks-list").empty();
+        if (page.results.length === 0) {
+          $list.append($("<li>").addClass("list__empty").text("Перевірок поки немає."));
+          return;
+        }
+
+        page.results.forEach(function (check) {
+          const details = [
+            check.status_code !== null ? "HTTP " + check.status_code : "без відповіді",
+            check.response_time_ms !== null ? check.response_time_ms + " мс" : "—",
+          ];
+          $list.append(
+            $("<li>").addClass("list__item check")
+              .append($("<span>").addClass("check__time mono").text(formatDateTime(check.checked_at)))
+              .append(
+                $("<span>")
+                  .addClass("status status--" + (check.is_up ? "up" : "down"))
+                  .text(check.is_up ? "працює" : "не працює")
+              )
+              .append($("<span>").addClass("list__meta").text(details.join(" · ")))
+          );
+        });
+      }
+
+      function loadChecks() {
+        $("#error-banner").prop("hidden", true);
+        $("#pager").prop("hidden", true);
+        const slug = $("#service-select").val();
+        const params = {
+          page: pageNumber > 1 ? pageNumber : "",
+          is_up: $("#is-up-select").val(),
+          from: toIsoOrEmpty($("#from-input").val()),
+          to: toIsoOrEmpty($("#to-input").val()),
+        };
+        Object.keys(params).forEach(function (key) {
+          if (!params[key]) {
+            delete params[key];
+          }
+        });
+        const query = $.param(params);
+        apiRequest("GET", SERVICES_URL + slug + "/checks/" + (query ? "?" + query : ""))
+          .then(renderChecks)
+          .catch(function (xhr) {
+            $("#checks-title").text("Перевірки");
+            $("#checks-list").html('<li class="list__empty">Змініть фільтри або спробуйте пізніше.</li>');
+            showError(xhr);
+          });
+      }
+
+      $(function () {
+        // Нові фільтри — нова видача, тож починаємо з першої сторінки.
+        $("#service-select, #is-up-select, #from-input, #to-input").on("change", function () {
+          pageNumber = 1;
+          loadChecks();
+        });
+        $("#prev-page").on("click", function () {
+          pageNumber -= 1;
+          loadChecks();
+        });
+        $("#next-page").on("click", function () {
+          pageNumber += 1;
+          loadChecks();
+        });
+
+        apiRequest("GET", SERVICES_URL)
+          .then(function (services) {
+            services.forEach(function (service) {
+              $("#service-select").append($("<option>").val(service.slug).text(service.name));
+            });
+            if (services.length === 0) {
+              $("#checks-list").html('<li class="list__empty">Сервісів поки немає.</li>');
+              return;
+            }
+            loadChecks();
+          })
+          .catch(showError);
+      });
+    </script>
+  </body>
+</html>
