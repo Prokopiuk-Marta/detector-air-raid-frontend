@@ -161,7 +161,11 @@ function renderAuthHeader() {
     .attr("type", "button")
     .text("Вийти")
     .on("click", logout);
-  $area.append($name, $logout);
+  const $profile = $("<a>")
+    .addClass("button")
+    .attr("href", "profile.html")
+    .text("Профіль");
+  $area.append($name, $profile, $logout);
 
   apiRequest("GET", AUTH_URL + "/me/").then(
     function (user) {
