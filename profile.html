@@ -67,11 +67,16 @@
           <button id="save-button" class="button button--primary" type="submit" disabled>Зберегти</button>
           <p id="form-success" class="form__success" hidden>Зміни збережено.</p>
         </form>
+                <p id="casino-link" class="form__success" hidden>
+          Ви вже надсилали заявку «немає світла». Поки чекаєте, можна зіграти в
+          <a href="casino.html">казино «Світло є»</a> 🎰
+        </p>
       </section>
     </main>
 
     <script>
       const PROFILE_URL = AUTH_URL + "/profile/";
+      const REPORTS_URL = "http://127.0.0.1:8000/api/v1/power-reports/";
 
       // Прострочений вхід → на сторінку входу, інше → червона плашка.
       function handleError(xhr) {
@@ -112,6 +117,12 @@
             $("#save-button").prop("disabled", false);
           })
           .catch(handleError);
+                // Казино відкривається лише тим, хто вже надіслав заявку.
+        apiRequest("GET", REPORTS_URL).then(function (page) {
+          if (page.count > 0) {
+            $("#casino-link").prop("hidden", false);
+          }
+        });
 
         $("#profile-form").on("submit", function (event) {
           event.preventDefault();
