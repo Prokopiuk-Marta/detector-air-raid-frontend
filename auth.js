@@ -98,9 +98,33 @@ function login(username, password) {
   });
 }
 
+// Спершу просимо бекенд відкликати refresh-токен, потім чистимо сховище.
+// Якщо бекенд недоступний, однаково виходимо, але пишемо помилку в консоль:
+// токен тоді лишається дійсним до кінця свого строку.
 function logout() {
-  clearTokens();
-  window.location.href = "index.html";
+  const refresh = getRefreshToken();
+
+  function finish() {
+    clearTokens();
+    window.location.href = "index.html";
+  }
+
+  if (!refresh) {
+    finish();
+    return;
+  }
+
+  $.ajax({
+    method: "POST",
+    url: AUTH_URL + "/logout/",
+    contentType: "application/json",
+    data: JSON.stringify({ refresh: refresh }),
+    dataType: "json",
+  })
+    .fail(function (xhr) {
+      console.error("Не вдалося відкликати токен під час виходу:", xhr.status, apiErrorMessage(xhr));
+    })
+    .always(finish);
 }
 
 function currentPage() {
